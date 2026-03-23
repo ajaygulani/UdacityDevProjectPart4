@@ -1,0 +1,123 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Serverless Tasks API — deployable across multiple environments
+
+Parameters:
+  Env:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+  TableName:
+    Type: String
+    Default: tasks_table
+
+Globals:
+  Function:
+    Timeout: 3
+    MemorySize: 128
+    Runtime: python3.13
+    Handler: app.lambda_handler
+    # Following is to set same environment Variable for all function to use the same table
+    Environment:
+      Variables:
+          TABLE_NAME:
+            Ref: TasksTable
+          #Adding following environment variable for all function for API's to return running environment
+          ENVIRONMENT:
+            Ref: Env
+    # You can add LoggingConfig parameters such as the Logformat, Log Group, and SystemLogLevel or ApplicationLogLevel. Learn more here https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-resource-function.html#sam-function-loggingconfig.
+    LoggingConfig:
+      LogFormat: JSON
+
+Resources:
+  TasksTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Ref TableName
+      AttributeDefinitions:
+        - AttributeName: date
+          AttributeType: S
+        - AttributeName: task_description
+          AttributeType: S
+      KeySchema:
+        - AttributeName: date
+          KeyType: HASH
+        - AttributeName: task_description
+          KeyType: RANGE
+      BillingMode: PAY_PER_REQUEST
+
+  TaskPostFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/post_function/
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TasksTable
+      Events:
+        PostTask:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TaskAPI
+            Path: /task
+            Method: post
+  TaskGetFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/get_function/
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref TasksTable
+      Events:
+        GetTask:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TaskAPI
+            Path: /task
+            Method: get
+
+  TaskDeleteFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/delete_function/
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TasksTable
+      Events:
+        DeleteTask:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TaskAPI
+            Path: /task
+            Method: delete
+
+  TaskAPI:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: !Ref Env
+
+Outputs:
+  TaskPostFunctionArn:
+    Description: Task POST Lambda Function ARN
+    Value: !GetAtt TaskPostFunction.Arn
+  TasksTableName:
+    Description: DynamoDB Table Name
+    Value: !Ref TasksTable
+  TaskApiEndpoint:
+    Description: API Gateway endpoint URL
+    Value: !Sub "https://${TaskAPI}.execute-api.${AWS::Region}.amazonaws.com/${TaskAPI.Stage}/task/"
+  TaskApiEndpointPostTest:
+    Description: To test POST method for endpoint execute the following command
+    Value: !Sub "curl -X POST https://${TaskAPI}.execute-api.${AWS::Region}.amazonaws.com/${TaskAPI.Stage}/task/ -d '{\"date\": \"2024-05-01\", \"task_description\": \"test task\"}'"
+  TaskApiEndpointGetTest:
+    Description: To test GET method for endpoint execute the following command
+    Value: !Sub "curl -X GET https://${TaskAPI}.execute-api.${AWS::Region}.amazonaws.com/${TaskAPI.Stage}/task/"
+  TaskApiEndpointGetByDateTest:
+    Description: To test GET by date method for endpoint execute the following command
+    Value: !Sub "curl -X GET 'https://${TaskAPI}.execute-api.${AWS::Region}.amazonaws.com/${TaskAPI.Stage}/task/?date=2024-05-01'"
+  TaskApiEndpointDeleteTest:
+    Description: To test DELETE method for endpoint execute the following command
+    Value: !Sub "curl -X DELETE https://${TaskAPI}.execute-api.${AWS::Region}.amazonaws.com/${TaskAPI.Stage}/task/ -d '{\"date\": \"2024-05-01\", \"task_description\": \"test task\"}'"
+
+
+
+

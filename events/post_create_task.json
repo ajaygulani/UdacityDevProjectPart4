@@ -1,0 +1,8 @@
+{
+  "httpMethod": "POST",
+  "path": "/task",
+  "body": "{\"date\": \"2024-05-01\", \"task_description\": \"Write project documentation\"}",
+  "headers": {
+    "Content-Type": "application/json"
+  }
+}

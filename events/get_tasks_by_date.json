@@ -1,0 +1,8 @@
+{
+  "httpMethod": "GET",
+  "path": "/task",
+  "queryStringParameters": {
+    "date": "2024-05-01"
+  },
+  "headers": {}
+}

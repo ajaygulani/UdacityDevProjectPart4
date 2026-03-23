@@ -1,0 +1,15 @@
+Running: curl -X POST https://o9nsbjqnpe.execute-api.us-east-1.amazonaws.com/dev/task/ -d '{"date": "2024-05-01", "task_description": "test task"}
+
+{"environment": "dev", "message": "Task created successfully"}
+
+Running: curl -X GET https://o9nsbjqnpe.execute-api.us-east-1.amazonaws.com/dev/task/
+
+{"environment": "dev", "tasks": [{"date": "2024-05-01", "task_description": "test task"}, {"date": "2024-05-01", "task_description": "test task 1"}, {"date": "2024-05-01", "task_description": "test task 2"}, {"date": "2025-05-01", "task_description": "test task 1"}, {"date": "2025-05-01", "task_description": "test task 2"}]}
+
+Running: curl -X GET 'https://o9nsbjqnpe.execute-api.us-east-1.amazonaws.com/dev/task/?date=2024-05-01'
+
+{"environment": "dev", "tasks": [{"date": "2024-05-01", "task_description": "test task"}, {"date": "2024-05-01", "task_description": "test task 1"}, {"date": "2024-05-01", "task_description": "test task 2"}]}
+
+Running: curl -X DELETE https://o9nsbjqnpe.execute-api.us-east-1.amazonaws.com/dev/task/ -d '{"date": "2024-05-01", "task_description": "test task"}'
+
+{"environment": "dev", "message": "Task deleted successfully"}

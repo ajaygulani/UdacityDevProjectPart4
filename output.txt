@@ -1,0 +1,99 @@
+
+Build Succeeded
+
+Built Artifacts  : .aws-sam/build
+Built Template   : .aws-sam/build/template.yaml
+
+Commands you can use next
+=========================
+[*] Validate SAM template: sam validate
+[*] Invoke Function: sam local invoke
+[*] Test Function in the Cloud: sam sync --stack-name {{stack-name}} --watch
+[*] Deploy: sam deploy --guided
+
+	Managed S3 bucket: aws-sam-cli-managed-default-samclisourcebucket-wu1bk1lmeeho
+	Auto resolution of buckets can be turned off by setting resolve_s3=False
+	To use a specific S3 bucket, set --s3-bucket=<bucket_name>
+	Above settings can be stored in samconfig.toml
+
+	Deploying with following values
+	===============================
+	Stack name                   : Project-part-3-dev
+	Region                       : us-east-1
+	Confirm changeset            : True
+	Disable rollback             : False
+	Deployment s3 bucket         : aws-sam-cli-managed-default-samclisourcebucket-wu1bk1lmeeho
+	Capabilities                 : ["CAPABILITY_IAM"]
+	Parameter overrides          : {"Env": "dev", "TableName": "task_table_dev"}
+	Signing Profiles             : {}
+
+Initiating deployment
+=====================
+
+
+
+Waiting for changeset to be created..
+
+CloudFormation stack changeset
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Operation                                         LogicalResourceId                                 ResourceType                                      Replacement
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-                                                 -                                                 -                                                 -
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+Changeset created successfully. arn:aws:cloudformation:us-east-1:123456789012:changeSet/samcli-deploy1774206895/cf25ed0b-9150-4d92-94d9-87f31b43ab3c
+
+
+Previewing CloudFormation changeset before deployment
+======================================================
+Deploy this changeset? [y/N]: y
+
+2026-03-23 06:15:11 - Waiting for stack create/update to complete
+
+CloudFormation events from stack operations (refresh every 5.0 seconds)
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ResourceStatus                                    ResourceType                                      LogicalResourceId                                 ResourceStatusReason
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+UPDATE_IN_PROGRESS                                AWS::CloudFormation::Stack                        Project-part-3-dev                                User Initiated
+UPDATE_COMPLETE_CLEANUP_IN_PROGRESS               AWS::CloudFormation::Stack                        Project-part-3-dev                                -
+UPDATE_COMPLETE                                   AWS::CloudFormation::Stack                        Project-part-3-dev                                -
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+CloudFormation outputs from deployed stack
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Outputs
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Key                 TaskPostFunctionArn
+Description         Task POST Lambda Function ARN
+Value               arn:aws:lambda:us-east-1:123456789012:function:Project-part-3-dev-TaskPostFunction-dIaybTXqizHr
+
+Key                 TaskApiEndpoint
+Description         API Gateway endpoint URL
+Value               https://o9nsbjqnpe.execute-api.us-east-1.amazonaws.com/dev/task/
+
+Key                 TaskApiEndpointGetTest
+Description         To test GET method for endpoint execute the following command
+Value               curl -X GET https://o9nsbjqnpe.execute-api.us-east-1.amazonaws.com/dev/task/
+
+Key                 TaskApiEndpointGetByDateTest
+Description         To test GET by date method for endpoint execute the following command
+Value               curl -X GET 'https://o9nsbjqnpe.execute-api.us-east-1.amazonaws.com/dev/task/?date=2024-05-01'
+
+Key                 TaskApiEndpointPostTest
+Description         To test POST method for endpoint execute the following command
+Value               curl -X POST https://o9nsbjqnpe.execute-api.us-east-1.amazonaws.com/dev/task/ -d '{"date": "2024-05-01", "task_description": "test task"}'
+
+Key                 TasksTableName
+Description         DynamoDB Table Name
+Value               task_table_dev
+
+Key                 TaskApiEndpointDeleteTest
+Description         To test DELETE method for endpoint execute the following command
+Value               curl -X DELETE https://o9nsbjqnpe.execute-api.us-east-1.amazonaws.com/dev/task/ -d '{"date": "2024-05-01", "task_description": "test task"}'
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+Successfully created/updated stack - Project-part-3-dev in us-east-1
+
+

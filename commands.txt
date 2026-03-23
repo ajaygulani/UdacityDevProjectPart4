@@ -1,0 +1,6 @@
+Command to test post:
+curl -X POST https://obxd1l3hme.execute-api.us-east-1.amazonaws.com/Stage/task \
+  -H "Content-Type: application/json" \
+  -d '{"date": "2026-03-20", "task_description": "take out the garbage"}'
+
+curl -X GET https://obxd1l3hme.execute-api.us-east-1.amazonaws.com/Stage/task
