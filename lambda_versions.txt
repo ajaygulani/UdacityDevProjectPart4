@@ -1,0 +1,89 @@
+(.venv) ajaygulani@AJAYsMac-3 Project-part-4 % aws lambda list-versions-by-function --function-name Project-part-3-dev-TaskGetFunction-KrkYf5wVSyJN --region us-east-1
+{
+    "Versions": [
+        {
+            "FunctionName": "Project-part-3-dev-TaskGetFunction-KrkYf5wVSyJN",
+            "FunctionArn": "arn:aws:lambda:us-east-1:265618928411:function:Project-part-3-dev-TaskGetFunction-KrkYf5wVSyJN:$LATEST",
+            "Runtime": "python3.13",
+            "Role": "arn:aws:iam::265618928411:role/Project-part-3-dev-TaskGetFunctionRole-kUQX0vdtbh87",
+            "Handler": "app.lambda_handler",
+            "CodeSize": 567,
+            "Description": "",
+            "Timeout": 3,
+            "MemorySize": 128,
+            "LastModified": "2026-03-23T04:51:36.000+0000",
+            "CodeSha256": "DaQoOVsZVjrU3qJiEpAaTTr/2sRvfV+Xjz4vMh8G40c=",
+            "Version": "$LATEST",
+            "Environment": {
+                "Variables": {
+                    "TABLE_NAME": "task_table_dev",
+                    "ENVIRONMENT": "dev"
+                }
+            },
+            "TracingConfig": {
+                "Mode": "PassThrough"
+            },
+            "RevisionId": "89bde14d-f52c-477b-b4d6-be690bf15091",
+            "PackageType": "Zip",
+            "Architectures": [
+                "x86_64"
+            ]
+        },
+        {
+            "FunctionName": "Project-part-3-dev-TaskGetFunction-KrkYf5wVSyJN",
+            "FunctionArn": "arn:aws:lambda:us-east-1:265618928411:function:Project-part-3-dev-TaskGetFunction-KrkYf5wVSyJN:1",
+            "Runtime": "python3.13",
+            "Role": "arn:aws:iam::265618928411:role/Project-part-3-dev-TaskGetFunctionRole-kUQX0vdtbh87",
+            "Handler": "app.lambda_handler",
+            "CodeSize": 558,
+            "Description": "",
+            "Timeout": 3,
+            "MemorySize": 128,
+            "LastModified": "2026-03-23T04:18:09.000+0000",
+            "CodeSha256": "YLJFqLLHUIisFrsoV6DOJ9eMjiGI4z0qNhLyp2NgeEs=",
+            "Version": "1",
+            "Environment": {
+                "Variables": {
+                    "TABLE_NAME": "task_table_dev",
+                    "ENVIRONMENT": "dev"
+                }
+            },
+            "TracingConfig": {
+                "Mode": "PassThrough"
+            },
+            "RevisionId": "651e2d0a-5168-47ae-befa-d6bfc3af9293",
+            "PackageType": "Zip",
+            "Architectures": [
+                "x86_64"
+            ]
+        },
+        {
+            "FunctionName": "Project-part-3-dev-TaskGetFunction-KrkYf5wVSyJN",
+            "FunctionArn": "arn:aws:lambda:us-east-1:265618928411:function:Project-part-3-dev-TaskGetFunction-KrkYf5wVSyJN:2",
+            "Runtime": "python3.13",
+            "Role": "arn:aws:iam::265618928411:role/Project-part-3-dev-TaskGetFunctionRole-kUQX0vdtbh87",
+            "Handler": "app.lambda_handler",
+            "CodeSize": 567,
+            "Description": "",
+            "Timeout": 3,
+            "MemorySize": 128,
+            "LastModified": "2026-03-23T04:51:36.000+0000",
+            "CodeSha256": "DaQoOVsZVjrU3qJiEpAaTTr/2sRvfV+Xjz4vMh8G40c=",
+            "Version": "2",
+            "Environment": {
+                "Variables": {
+                    "TABLE_NAME": "task_table_dev",
+                    "ENVIRONMENT": "dev"
+                }
+            },
+            "TracingConfig": {
+                "Mode": "PassThrough"
+            },
+            "RevisionId": "8fc5a3fd-f403-4da6-88b7-064864054d68",
+            "PackageType": "Zip",
+            "Architectures": [
+                "x86_64"
+            ]
+        }
+    ]
+}

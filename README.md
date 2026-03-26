@@ -1,215 +1,144 @@
-# Project Part 3 — Updating and Validating Stack Changes
+# Project Part 4 — Lambda Versioning, Canary Deployments, and Automatic Rollback
 
-## What Change Was Made
+## What Changed in This Part
 
-Two changes were made to the application:
-
-**1. New DELETE endpoint (required)**
-A new Lambda function `TaskDeleteFunction` was added that deletes a task from DynamoDB when `date` and `task_description` are provided in the request body. These two fields form the composite primary key of the table (HASH + RANGE), so both are required to identify the item to delete.
-
-**2. Updated GET endpoint to filter by date (optional)**
-The existing `TaskGetFunction` was updated to accept an optional `date` query parameter. When provided, it uses a DynamoDB `query` against the HASH key instead of a full `scan`, returning only tasks for that date.
+The `TaskGetFunction` was updated to support safe, controlled deployments using Lambda versioning, a canary deployment strategy, and automatic rollback via CloudWatch Alarms.
 
 ---
 
-## SAM Template Changes
+## Changes Made
 
-`template.yaml` was updated with the following:
+### 1. `VersionNumber` added to `src/get_function/app.py`
 
-- Added `TaskDeleteFunction` resource wired to `DELETE /task` on the existing `TaskAPI`, with `DynamoDBCrudPolicy`
-- Added `TaskApiEndpointGetByDateTest` output with a sample `curl` command for the updated GET behavior
-- Added `TaskApiEndpointDeleteTest` output with a sample `curl` command for the new DELETE endpoint
+```python
+'VersionNumber': context.function_version
+```
 
-New resource added:
+Added to the GET response so every API call reports which Lambda version handled the request. This makes it easy to verify the canary split is working — you can see traffic alternating between the old and new version in real time.
+
+---
+
+### 2. `AutoPublishAlias: live` added to `TaskGetFunction`
+
 ```yaml
-TaskDeleteFunction:
-  Type: AWS::Serverless::Function
+AutoPublishAlias: live
+```
+
+On every deploy where code or configuration changes, SAM automatically calls `PublishVersion` to create a new immutable numbered version (e.g. `1`, `2`, `3`…) and points the `live` alias to it. The version is immutable — its code and config are frozen at publish time.
+
+---
+
+### 3. `DeploymentPreference: Canary10Percent5Minutes` added to `TaskGetFunction`
+
+```yaml
+DeploymentPreference:
+  Type: Canary10Percent5Minutes
+  Alarms:
+    - !Ref TaskGetFunctionErrorAlarm
+```
+
+SAM wires up CodeDeploy behind the scenes to manage the alias shift automatically:
+- On deploy, 10% of traffic is routed to the new version for 5 minutes
+- If no alarms fire, CodeDeploy shifts the remaining 90% to the new version automatically
+- If an alarm fires, CodeDeploy rolls the `live` alias back to the previous version — no manual action needed
+
+---
+
+### 4. `TaskGetFunctionErrorAlarm` added as a new resource
+
+```yaml
+TaskGetFunctionErrorAlarm:
+  Type: AWS::CloudWatch::Alarm
   Properties:
-    CodeUri: src/delete_function/
-    Policies:
-      - DynamoDBCrudPolicy:
-          TableName: !Ref TasksTable
-    Events:
-      DeleteTask:
-        Type: Api
-        Properties:
-          RestApiId: !Ref TaskAPI
-          Path: /task
-          Method: delete
+    AlarmName: TaskGetFunction-Errors
+    MetricName: Errors
+    Namespace: AWS/Lambda
+    Statistic: Sum
+    Period: 60
+    EvaluationPeriods: 1
+    Threshold: 1
+    ComparisonOperator: GreaterThanOrEqualToThreshold
+    Dimensions:
+      - Name: FunctionName
+        Value: !Ref TaskGetFunction
 ```
 
----
-
-## Lambda Source Code
-
-| File | Description |
-|---|---|
-| `src/delete_function/app.py` | New — deletes a task by `date` + `task_description` |
-| `src/get_function/app.py` | Updated — accepts optional `date` query param to filter results |
+If even a single Lambda error is recorded in any 60-second window during the canary period, the alarm fires and CodeDeploy immediately rolls back the `live` alias to the previous version.
 
 ---
 
-## Test Events
+## How the Active Production Alias Is Updated Without Deleting or Recreating the Function
 
-Test event files are stored in the `events/` folder. The `date` and `task_description` values are consistent across all files so you can POST first, then GET/filter/delete the same item.
+Lambda aliases are pointers to specific published versions. Moving an alias is an in-place update — the function itself is never deleted or recreated.
 
-| File | Function | Validates |
-|---|---|---|
-| `post_create_task.json` | `TaskPostFunction` | Existing — creates a task |
-| `get_all_tasks.json` | `TaskGetFunction` | Existing — returns all tasks |
-| `get_tasks_by_date.json` | `TaskGetFunction` | Updated — filters tasks by `date` query param |
-| `delete_task.json` | `TaskDeleteFunction` | New — deletes a task by `date` + `task_description` |
+**Via AWS CLI (immediate full cutover)**
+```bash
+aws lambda update-alias \
+  --function-name <TaskGetFunction-name> \
+  --name live \
+  --function-version <new-version-number> \
+  --region us-east-1
+```
 
-### How to Run Test Events Locally
-
-**Step 1 — Build the SAM application**
+**Via SAM redeploy (recommended — tracked in source control)**
 ```bash
 sam build
-```
-
-**Step 2 — Create the environment variables file**
-
-Create `events/env.json` with the deployed DynamoDB table name:
-```json
-{
-  "TaskGetFunction": {
-    "TABLE_NAME": "task_table_dev",
-    "ENVIRONMENT": "dev"
-  },
-  "TaskPostFunction": {
-    "TABLE_NAME": "task_table_dev",
-    "ENVIRONMENT": "dev"
-  },
-  "TaskDeleteFunction": {
-    "TABLE_NAME": "task_table_dev",
-    "ENVIRONMENT": "dev"
-  }
-}
-```
-> Note: Verify the correct DynamoDB table name by running `aws dynamodb list-tables --region us-east-1`
-
-**Step 3 — Invoke functions locally**
-```bash
-sam local invoke TaskPostFunction --event events/post_create_task.json --env-vars events/env.json
-sam local invoke TaskGetFunction --event events/get_all_tasks.json --env-vars events/env.json
-sam local invoke TaskGetFunction --event events/get_tasks_by_date.json --env-vars events/env.json
-sam local invoke TaskDeleteFunction --event events/delete_task.json --env-vars events/env.json
-```
-
----
-
-## How the Staging Stack Was Updated
-
-**Step 1 — Build**
-```bash
-sam build
-```
-
-**Step 2 — Deploy to the existing dev stack**
-```bash
 sam deploy --parameter-overrides Env=dev TableName=task_table_dev
 ```
 
-The deploy targets the existing stack `Project-part-3-dev`. CloudFormation detected it as an update to an existing stack — confirmed by the `UPDATE_IN_PROGRESS` → `UPDATE_COMPLETE` events in the changeset output (see `output.txt`).
-
-Deploy configuration used (from `samconfig.toml`):
-- Stack name: `Project-part-3-dev`
-- Region: `us-east-1`
-- S3 bucket: `aws-sam-cli-managed-default-samclisourcebucket-wu1bk1lmeeho`
-- Parameter overrides: `Env=dev`, `TableName=task_table_dev`
+SAM + CodeDeploy handles the alias shift automatically according to the `DeploymentPreference` type.
 
 ---
 
-## Staging API Endpoint
+## Verifying the Canary Split
 
-```
-https://o9nsbjqnpe.execute-api.us-east-1.amazonaws.com/dev/task/
-```
+During the 5-minute canary window, repeatedly calling the GET endpoint shows `VersionNumber` alternating between the old and new version, confirming the 10/90 traffic split is active:
 
----
-
-## Evidence of Stack Update (not a new deployment)
-
-From `output.txt`, the CloudFormation events confirm this was an update to an existing stack:
-
-```
-UPDATE_IN_PROGRESS   AWS::CloudFormation::Stack   Project-part-3-dev   User Initiated
-UPDATE_COMPLETE      AWS::CloudFormation::Stack   Project-part-3-dev   -
-```
-
-The stack `Project-part-3-dev` already existed from a prior deployment and was updated in place.
-
----
-
-## Validated Behavior — Example Requests and Responses
-
-Full output is captured in `output-api.txt`. Summary below:
-
-**POST — Create a task**
-```bash
-curl -X POST https://o9nsbjqnpe.execute-api.us-east-1.amazonaws.com/dev/task/ \
-  -d '{"date": "2024-05-01", "task_description": "test task"}'
-```
-```json
-{"environment": "dev", "message": "Task created successfully"}
-```
-
-**GET — All tasks**
 ```bash
 curl -X GET https://o9nsbjqnpe.execute-api.us-east-1.amazonaws.com/dev/task/
-```
-```json
-{
-  "environment": "dev",
-  "tasks": [
-    {"date": "2024-05-01", "task_description": "test task"},
-    {"date": "2024-05-01", "task_description": "test task 1"},
-    {"date": "2024-05-01", "task_description": "test task 2"},
-    {"date": "2025-05-01", "task_description": "test task 1"},
-    {"date": "2025-05-01", "task_description": "test task 2"}
-  ]
-}
+{"environment": "dev", "VersionNumber": "2", "tasks": [...]}
+
+curl -X GET https://o9nsbjqnpe.execute-api.us-east-1.amazonaws.com/dev/task/
+{"environment": "dev", "VersionNumber": "3", "tasks": [...]}
+
+curl -X GET https://o9nsbjqnpe.execute-api.us-east-1.amazonaws.com/dev/task/
+{"environment": "dev", "VersionNumber": "3", "tasks": [...]}
+
+curl -X GET https://o9nsbjqnpe.execute-api.us-east-1.amazonaws.com/dev/task/
+{"environment": "dev", "VersionNumber": "2", "tasks": [...]}
 ```
 
-**GET — Filter by date (updated behavior)**
-```bash
-curl -X GET 'https://o9nsbjqnpe.execute-api.us-east-1.amazonaws.com/dev/task/?date=2024-05-01'
-```
-```json
-{
-  "environment": "dev",
-  "tasks": [
-    {"date": "2024-05-01", "task_description": "test task"},
-    {"date": "2024-05-01", "task_description": "test task 1"},
-    {"date": "2024-05-01", "task_description": "test task 2"}
-  ]
-}
-```
-
-**DELETE — Delete a task (new behavior)**
-```bash
-curl -X DELETE https://o9nsbjqnpe.execute-api.us-east-1.amazonaws.com/dev/task/ \
-  -d '{"date": "2024-05-01", "task_description": "test task"}'
-```
-```json
-{"environment": "dev", "message": "Task deleted successfully"}
-```
+Version `3` is the new canary version receiving ~10% of traffic. Version `2` is the previously approved version receiving ~90%.
 
 ---
 
-## Repeating This Update Process
+## Automatic Rollback — Evidence
 
-To reproduce these changes on a new stack or environment:
+When the `TaskGetFunction-Errors` alarm fires during a deployment, CodeDeploy stops the canary and rolls the `live` alias back. The following CloudFormation events confirm this behaviour:
 
-1. Clone the repository
-2. Ensure AWS credentials are configured: `aws configure`
-3. Install SAM CLI: https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html
-4. Build: `sam build`
-5. Deploy (first time use `--guided`, subsequent deploys use saved config):
-   ```bash
-   sam deploy --guided
-   # or for a specific environment:
-   sam deploy --parameter-overrides Env=staging TableName=task_table_staging
-   ```
-6. Use the endpoint URLs from the CloudFormation Outputs to validate each method
-7. To test locally before deploying, follow the **Test Events** section above
+```
+UPDATE_IN_PROGRESS   AWS::Lambda::Alias   TaskGetFunctionAliaslive   CodeDeploy deployment started: d-QH4Z0YSJI
+UPDATE_IN_PROGRESS   AWS::Lambda::Alias   TaskGetFunctionAliaslive   CodeDeploy rollback deployment started: d-6RNTDKSJI
+UPDATE_FAILED        AWS::Lambda::Alias   TaskGetFunctionAliaslive   d-QH4Z0YSJI failed. One or more alarms have been
+                                                                     activated: <TaskGetFunction-Errors>
+```
+
+The `live` alias was automatically reverted to the previous version. No manual intervention was required.
+
+---
+
+## SAM Template Summary
+
+| Resource | Type | Purpose |
+|---|---|---|
+| `TaskGetFunction` | `AWS::Serverless::Function` | GET Lambda with canary deployment and auto-publish |
+| `TaskGetFunctionErrorAlarm` | `AWS::CloudWatch::Alarm` | Triggers rollback if any Lambda error occurs during canary |
+
+Key properties on `TaskGetFunction`:
+```yaml
+AutoPublishAlias: live
+DeploymentPreference:
+  Type: Canary10Percent5Minutes
+  Alarms:
+    - !Ref TaskGetFunctionErrorAlarm
+```

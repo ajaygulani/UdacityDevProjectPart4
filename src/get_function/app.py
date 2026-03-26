@@ -13,7 +13,8 @@ def lambda_handler(event, context):
         response = table.query(KeyConditionExpression=Key('date').eq(date))
     else:
         response = table.scan()
-
+    print(response['Items'])
+    print(f"Testing Canary Deployment {context.function_version}")
     return {
         'statusCode': 200,
         'body': json.dumps({
@@ -22,3 +23,6 @@ def lambda_handler(event, context):
             'tasks': response['Items']
         })
     }
+
+
+

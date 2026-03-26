@@ -64,6 +64,11 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: src/get_function/
+      AutoPublishAlias: live
+      DeploymentPreference:
+        Type: Canary10Percent5Minutes
+        Alarms:
+          - !Ref TaskGetFunctionErrorAlarm
       Policies:
         - DynamoDBReadPolicy:
             TableName: !Ref TasksTable
@@ -74,6 +79,21 @@ Resources:
             RestApiId: !Ref TaskAPI
             Path: /task
             Method: get
+
+  TaskGetFunctionErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: TaskGetFunction-Errors
+      MetricName: Errors
+      Namespace: AWS/Lambda
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref TaskGetFunction
 
   TaskDeleteFunction:
     Type: AWS::Serverless::Function
@@ -114,6 +134,9 @@ Outputs:
   TaskApiEndpointGetByDateTest:
     Description: To test GET by date method for endpoint execute the following command
     Value: !Sub "curl -X GET 'https://${TaskAPI}.execute-api.${AWS::Region}.amazonaws.com/${TaskAPI.Stage}/task/?date=2024-05-01'"
+  TaskGetFunctionVersion:
+    Description: Published version ARN of TaskGetFunction
+    Value: !Ref TaskGetFunction.Version
   TaskApiEndpointDeleteTest:
     Description: To test DELETE method for endpoint execute the following command
     Value: !Sub "curl -X DELETE https://${TaskAPI}.execute-api.${AWS::Region}.amazonaws.com/${TaskAPI.Stage}/task/ -d '{\"date\": \"2024-05-01\", \"task_description\": \"test task\"}'"
